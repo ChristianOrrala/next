@@ -1,41 +1,41 @@
 {
   "scripts": {
     "change_view.py": {
-      "baseline": "3680badd6a74c75226333c56e03186aaffdeee9c98aabdf95eaaa534914a63c4"
+      "baseline": "5eec996d3a21eb3005a65de6771faf2cc52cabd2c67033e8c3cc0d353d863d62"
     },
     "finish_change.py": {
-      "baseline": "58489cb88247611d8db707ded5f980124254029e11ea9b2c370573429cf52811"
+      "baseline": "f0b4dba12f69fbcce96dd8974c7db4b8bc618b7d40f5905cab47771f4e000bfc"
     },
     "scope_audit.py": {
-      "baseline": "ca57f9545890adc88a7cd50ef211f89b97e9d458e3dc9a66f958979e0b1a04c7"
+      "baseline": "0ecd8168064c2783b6420fc24e8834a992f6ab4236fe8fb1e2890e68207bdc83"
     },
     "spec_data.py": {
-      "baseline": "e226f8f4798e2c1e0ebfbd013c4bb4c5c3e8f0b6e3fd665c60e3f7906a02121e"
+      "baseline": "2488e51c05dc2bcdb36854488cb7b1af52ba6cf585ee702e29cdbb33c4304665"
     },
     "spec_first_guard.py": {
-      "baseline": "3359e9ec91beacacfec2a654dc694570359360841bf3f65da0d28846e120c09a"
+      "baseline": "97ad34d4ebd32ab3463b247095a92e81bd80a9a4a5bba50e3dc1119c6bd29ece"
     },
     "spec_lint.py": {
-      "baseline": "b09ba2fbe62ec5134fd55d0e1b42878192dbbe176a9882c959704386bfd714cd"
+      "baseline": "f1348b797068d9e442a0257fb59ae01ff34254b324f44ff955f2e00efc522a9e"
     },
     "spec_model.py": {
-      "baseline": "696462b6cb5b6bb181e9fdfbd8a9f058eb9a811ba87b440192ea260c6f8851be"
+      "baseline": "aa0f54ca16f785a754fcb179163b81cce9ef1daf1fcbd85780de6b42540a6c65"
     },
     "status_claims.py": {
-      "baseline": "d45760b1541f5ebaa36cdd856258a1abd9706dc018aa28de43201ba5fd610aeb"
+      "baseline": "591f9d858ec5e89d98f79ea2f25d839f1e05d51f4a42d35de32b39a640acc798"
     },
     "uc_change_list.py": {
-      "baseline": "d4f33c0611d2e53b2861e15b819ca9377face43be7a7d495de1419f9ab5af30d"
+      "baseline": "efe4aac269443309c98bb49645d14361038fd5ea9f4268bd757846f265c036aa"
     },
     "unrecorded_changes.py": {
-      "baseline": "92cfe70a5d6ce131bd559a16b59c6523c3e445b05096e355bb9f1d858f8b2f34"
+      "baseline": "0bc6d89739e53abde7df7207b921a3422e637a2a941e9add535b1dc347defd91"
     },
     "use_case_map.py": {
-      "baseline": "46d73bd260bfecd6afde197f06d6cef2fb5699d359a1607b55e92f33d17f5187"
+      "baseline": "483b3325c19f7b11476a467aa8f4a9790f7582a40e93fa4c00ffb20bbe180b1f"
     },
     "validate_use_case.py": {
-      "baseline": "5d109a7c6bce1de6743ba2c767b311992b7835c22861a59f80e189909811ec9e"
+      "baseline": "6d372625719b74061df19af1522a016e27be2635b3055755f3a8bd681ab64a36"
     }
   },
-  "version": "2.1.3"
+  "version": "3.0.0"
 }

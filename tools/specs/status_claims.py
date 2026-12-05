@@ -31,7 +31,7 @@ except Exception as exc:
     raise
 
 # Installed siblings must belong to the same release as the hook gate.
-UPSPEC_VERSION = "2.1.3"
+UPSPEC_VERSION = "3.0.0"
 
 
 class Claim(NamedTuple):
@@ -79,20 +79,93 @@ def statuses(root: str, docs_rel: str, ref: Optional[str] = None) -> dict[str, t
 
 
 def find_claims(before: dict, after: dict, own: Optional[set[str]] = None) -> list[Claim]:
-    """Lifecycle raises to Implemented or higher, keyed by id so renames are moves."""
+    """Lifecycle raises to Approved or higher, keyed by id so renames are moves."""
     claims = []
     for uc, (path, status) in sorted(after.items()):
         previous = before.get(uc, (None, None))[1]
         rank = model.STATUS_RANK.get(status, -1)
-        if (rank >= model.STATUS_RANK["Implemented"] and
+        if (rank >= model.STATUS_RANK["Approved"] and
                 rank > model.STATUS_RANK.get(previous, -1) and (own is None or path in own)):
             claims.append(Claim(uc, path, previous, status))
     return claims
 
 
+# A review report that declares itself not independent (up-6's Independence section) lets nobody set Approved.
+NOT_INDEPENDENT = re.compile(r"independence not given", re.IGNORECASE)
+# A flow or rule label in a verdict matrix's Unit cell; steps, conditions and non-functional rows carry none.
+RE_UNIT_LABEL = re.compile(r"(?<![\w-])(?:A\d+|BR-\d{3})(?![\w-])")
+
+
+def review_problems(root: str, docs_rel: str, uc_id: str) -> list[str]:
+    """Approved needs an independent review report that says Ready for Approved: yes: <UC>-review.md of the reviews
+    folder, else all-review.md. A report that says independence was not given does not count."""
+    folder = model.Docs(os.path.join(root, docs_rel)).reviews_dir
+    for name in (uc_id + "-review.md", "all-review.md"):
+        path = os.path.join(folder, name) if folder else None
+        if not path or not os.path.isfile(path):
+            continue
+        try:
+            report = model.read_review_report(path)
+            lines = model.read_lines(path)
+        except (OSError, UnicodeDecodeError) as exc:
+            return ["%s cannot be read: %s" % (name, exc)]
+        header = []
+        for _, text in model.outside_fences(lines):
+            if text.startswith("###"):
+                break
+            header.append(text)
+        if any(NOT_INDEPENDENT.search(text) for text in header):
+            return ["%s: the review says independence not given; Approved needs an independent review" % name]
+        answers = [item["ready"] for item in report["verdicts"] if item["status"] == "Approved"]
+        if answers and answers[-1]:
+            return []
+        break
+    return ["no independent review says Ready for Approved: yes (%s/reviews/%s-review.md, else all-review.md)"
+            % (docs_rel, uc_id)]
+
+
+def audit_problems(root: str, docs_rel: str, claim: Claim) -> list[str]:
+    """Done needs the newest coverage audit of the use case (<UC>-audit-<n>.md, the highest n) to have a row for every
+    flow and rule of the use case as it is now, and every verdict of its matrix clean. The matrix has one Verdict
+    column; its Code and Test columns are evidence."""
+    uc_id = claim.uc
+    folder = model.Docs(os.path.join(root, docs_rel)).reviews_dir
+    found = []
+    for name in sorted(os.listdir(folder)) if folder else []:
+        match = re.fullmatch(re.escape(uc_id) + r"-audit-(\d+)\.md", name)
+        if match:
+            found.append((int(match.group(1)), name))
+    if not found:
+        return ["no coverage audit of %s (%s/reviews/%s-audit-<n>.md) shows every verdict clean" % (uc_id, docs_rel, uc_id)]
+    name = max(found)[1]
+    try:
+        tables = model.read_tables(model.read_lines(os.path.join(folder, name)))
+        units = finish_change.whole_units(model.parse_use_case(os.path.join(root, claim.path)))
+    except (OSError, UnicodeDecodeError) as exc:
+        return ["%s cannot be read: %s" % (name, exc)]
+    rows = [row for table in tables if table["header"] and table["header"][0] == "Unit" and "Verdict" in table["header"]
+            for _, row, _ in table["rows"]]
+    if not rows:
+        return ["%s has no verdict matrix" % name]
+    problems = []
+    audited = {label for row in rows for label in RE_UNIT_LABEL.findall(row.get("Unit", ""))}
+    missing = [unit for unit in units if unit not in audited]
+    if missing:
+        problems.append("%s has no row for %s" % (name, ", ".join(missing)))
+    gaps = [row.get("Unit", "?").strip() for row in rows
+            if not row.get("Verdict", "").strip().lower().startswith(model.CLEAN_VERDICTS)]
+    if gaps:
+        problems.append("%s still shows gaps (%s)" % (name, ", ".join(gaps)))
+    return problems
+
+
 def claim_problems(view, claim: Claim, docs_rel: str, spill: Optional[set[str]],
                    code: Optional[str] = None, tests: Optional[str] = None) -> tuple[list[str], list[str]]:
-    """Check a claim through the finish check; Tested and Done cover every unit."""
+    """Check a claim's evidence. Approved: an independent review that says Ready for Approved: yes (there is no code
+    yet, so no finish check). Implemented and higher: the finish check; Tested and Done cover every unit, and Done
+    adds a clean coverage audit."""
+    if claim.after == "Approved":
+        return review_problems(view.root, docs_rel, claim.uc), []
     args = argparse.Namespace(use_case=claim.uc, docs=os.path.join(view.root, docs_rel),
                               record=None, base=view.base.commit, format="json", claim=True,
                               spill=spill, code=code, tests=tests,
@@ -109,6 +182,8 @@ def claim_problems(view, claim: Claim, docs_rel: str, spill: Optional[set[str]],
         uc = model.parse_use_case(os.path.join(view.root, claim.path))
         problems += ["no test of %s names %s" % (claim.uc, unit)
                      for unit in finish_change.untested_units(args, view, uc)]
+    if claim.after == "Done":
+        problems += audit_problems(view.root, docs_rel, claim)
     return list(dict.fromkeys(problems)), list(dict.fromkeys(warnings))
 
 

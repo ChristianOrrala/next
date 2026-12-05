@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import spec_model as model  # noqa: E402  (local module, same folder)
 
 # the release these copies belong to; hook_gate.py refuses siblings of another release
-UPSPEC_VERSION = "2.1.3"
+UPSPEC_VERSION = "3.0.0"
 
 REQUIRED_SECTIONS = ("Main Success Scenario", "Alternative Flows", "Postconditions")
 EXPECTED_SECTIONS = ("Preconditions", "Business Rules")
@@ -45,15 +45,15 @@ MIN_STEPS, MAX_STEPS = 3, 9     # the method's bound for a main success scenario
 # and 6 rules; the ones they judged too long to review had 270 to 460 lines, 16 to 25 flows
 # and 20 to 34 rules, most of it detail of the implementation. That detail has its own check
 # now (IMPLEMENTATION_DETAIL), so size is a hint from the first threshold and a warning only
-# at double, as the owner set it.
+# at double.
 HINT_LINES, HINT_FLOWS, HINT_RULES = 250, 12, 15
 MAX_SPEC_LINES, MAX_FLOWS, MAX_RULES = 500, 24, 30
 QUANTITY = re.compile(r"\b(at most|at least|no more than|fewer than|more than|less than|within|up to|until|"
                       r"maximum|minimum|not before|not after|\d+)\b", re.IGNORECASE)
 # Screen copy. A specification says what a message tells the actor and quotes the exact words
-# only where a rule depends on them, which are short (a keyword, a notice's title). In the third
-# real-project trial the quoted messages that judges found made specifications hard to read ran
-# from 13 to 30 words, emoji included.
+# only where a rule depends on them, which are short (a keyword, a notice's title). On a real
+# project the quoted messages that made specifications hard to read ran from 13 to 30 words,
+# emoji included.
 QUOTE_WORDS = 12
 QUOTED = re.compile(r'"([^"\n]+)"|“([^”\n]+)”|«([^»\n]+)»')
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF]")

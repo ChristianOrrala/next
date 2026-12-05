@@ -9,7 +9,7 @@ because they all read their list from the record. This script compares the
 specification as it was when the change began with the working tree and lists
 every flow (A1) and rule (BR-001) that was added, changed or removed but that no
 part of the record names: its element metadata, or a cell of an Element or Lives in
-column (differences from today, sources, assumptions, owner's decisions).
+column (differences from today, sources, assumptions, decisions).
 
 When the change began: the parent of the commit that added the change record;
 while the record is not committed yet, the last commit (HEAD). --since overrides it.
@@ -56,7 +56,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import spec_model as model  # noqa: E402  (local module, same folder)
 
 # the release these copies belong to; hook_gate.py refuses siblings of another release
-UPSPEC_VERSION = "2.1.3"
+UPSPEC_VERSION = "3.0.0"
 
 UNIT = re.compile(r"\b(A\d+|BR-\d{3})\b")
 

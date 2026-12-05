@@ -46,7 +46,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import spec_model as model  # noqa: E402  (local module, same folder)
 
 # the release these copies belong to; hook_gate.py refuses siblings of another release
-UPSPEC_VERSION = "2.1.3"
+UPSPEC_VERSION = "3.0.0"
 
 NOT_YET = ("Draft", "Reviewed")
 
@@ -132,7 +132,7 @@ def main(argv):
                 continue
             if uc.status in NOT_YET:
                 report.warn(full, 0, "NOT_APPROVED", uc.id or "-",
-                     "behavior code changes together with a use case whose Status is %s; implementation waits for Approved" % uc.status)
+                     "behavior code changes together with a use case whose Status is %s; implementation comes after Approved" % uc.status)
     report.print_text()
     print("checked: %d changed file(s), %d behavior, %d specification, declaration %s, Fixes note %s"
           % (len(changed), len(behavior), len(specs), "found" if complete else "not found",

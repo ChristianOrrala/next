@@ -14,12 +14,12 @@ One command for the steps that are easy to skip. It checks:
            since it was logged, or when it is in the format before upspec 1.3.0,
            and the report says to run the guard check again. Not detected: a
            test weakened while the rule and its file stay unchanged
-  decisions every owner decision in the change record names the specification
+  decisions every decision in the change record names the specification
            element that carries it (Lives in), and that element exists; a
            decision kept only in the record is lost to the implementation
   sources  every flow and rule in the change rests on something: a row of the
            differences from today, or a row of the record's sources table naming
-           the request, an owner decision, today's behavior or a listed
+           the request, a decision, today's behavior or a listed
            assumption; behavior with none is an unmarked invention
   record   every flow and rule the specification changed since the change began
            is named in the change record (unrecorded_changes.py): a correction
@@ -47,7 +47,11 @@ listed for the implementer to fill in.
 A change record's table has the columns Element | Today | After the change |
 Requested by | Seen in. Seen in says how today's behavior is known: `code` (read
 from the code: pin it with a test before changing it), `test <name>` (pinned by
-that test), or `observed` (seen on the running system).
+that test), `observed` (seen on the running system), or `code (waived:
+decision N)` (read from the code, and decision N in the record's
+decisions table waives its pin, with its ground: a warning, not a problem; a decision the table
+does not have is a problem). The agent writes the waiver with its ground; it never covers a
+cited test.
 
 Exit code 0 when it ran, ready or not, an unreadable file included: the report
 says which (with --strict 1 when something is missing or unreadable), 2 on usage
@@ -87,7 +91,7 @@ import uc_change_list  # noqa: E402
 import unrecorded_changes  # noqa: E402
 
 # the release these copies belong to; hook_gate.py refuses siblings of another release
-UPSPEC_VERSION = "2.1.3"
+UPSPEC_VERSION = "3.0.0"
 
 # The words of a scope problem: a file of another use case changed in this session (the hook words its headline
 # after them).
@@ -226,7 +230,7 @@ def pin_text(name, read_files):
     location = re.fullmatch(r"([\w./-]+\.\w+)(?::\d+)?", name)
     for path, text in read_files():
         if location and is_test_path(location.group(1)):
-            if path.replace(os.sep, "/").endswith(location.group(1)):
+            if same_file(path.replace(os.sep, "/"), location.group(1)):
                 return text
             continue
         block = test_block(text, name)
@@ -256,7 +260,7 @@ def pin_untouched(repo, commit, name, test_root, docs_dir, view=None):
         if location:
             code, listing = model.git(["ls-tree", "-r", "--name-only", commit], cwd=repo)
             for path in (listing.splitlines() if code == 0 else []):
-                text = show(path) if path.endswith(location.group(1)) else None
+                text = show(path) if same_file(path, location.group(1)) else None
                 if text is not None:
                     yield path, text
 
@@ -328,6 +332,11 @@ def guard_staleness(row, uc, element, root):
     return None
 
 
+# A row read from the code whose pin a decision waived: code (waived: decision 3), naming a row of the record's
+# decisions table. Only a row read from the code; a cited test stays a test.
+WAIVER = re.compile(r"code\s*\(\s*waived\b[\s:]*decision\s+(\d+)\s*\)", re.IGNORECASE)
+
+
 SOURCE = re.compile(r"^\s*(?:the\s+)?(?:(request)|(today)|decision\s+(\d+)|assumption\s+(\d+))\b", re.IGNORECASE)
 
 
@@ -368,13 +377,13 @@ def source_problems(lines, uc_id, units, rows):
                     problems.append("%s %s rests on assumption %s, which the record's assumptions table does not have" % (uc_id, unit, match.group(4)))
                 else:
                     sourced.add(unit)
-    problems += ["%s %s rests on no source: name the request, an owner decision, today's behavior or a listed assumption in the change record" % (uc_id, u)
+    problems += ["%s %s rests on no source: name the request, a decision, today's behavior or a listed assumption in the change record" % (uc_id, u)
                  for u in units if u not in covered and u not in named]
     return problems
 
 
 def decision_problems(lines, docs):
-    """Owner decisions whose Lives in cell is empty or names an element no specification has."""
+    """Decisions whose Lives in cell is empty or names an element no specification has."""
     problems, specs = [], {}
     for table in model.read_tables(lines):
         header = [h.strip().lower() for h in table["header"]]
@@ -391,7 +400,7 @@ def decision_problems(lines, docs):
                 continue
             refs = ELEMENT_REF.findall(cell)
             if not refs:
-                problems.append("owner decision '%s' names no element that carries it (Lives in: a use case element, out of scope, or open)" % label)
+                problems.append("decision '%s' names no element that carries it (Lives in: a use case element, out of scope, or open)" % label)
                 continue
             for uc_id, part in refs:
                 if uc_id not in specs:
@@ -399,9 +408,9 @@ def decision_problems(lines, docs):
                     specs[uc_id] = model.parse_use_case(path) if path else None
                 spec = specs[uc_id]
                 if spec is None:
-                    problems.append("owner decision '%s' lives in %s, which has no specification" % (label, uc_id))
+                    problems.append("decision '%s' lives in %s, which has no specification" % (label, uc_id))
                 elif part and not element_exists(spec, part):
-                    problems.append("owner decision '%s' lives in %s %s, which that specification does not have" % (label, uc_id, part))
+                    problems.append("decision '%s' lives in %s %s, which that specification does not have" % (label, uc_id, part))
     return problems
 
 
@@ -504,6 +513,22 @@ def tracking_warning(repo, base, rel, uc):
                 % (uc.id, previous, uc.status))
     return ("%s moved from %s to %s and neither ABILITIES.md nor ACTIVE.md changed: update the ability whose Specs line "
             "names it, and the current work, in the same commit" % (uc.id, previous, uc.status))
+
+
+def base_warning(repo, view, record):
+    """The base is HEAD's commit while the change record is committed and unchanged: the change has been committed,
+    so the check compares it with itself and every pin reads as untouched. As text; None when it does not apply."""
+    if not repo or view is None or not view.base.commit:
+        return None
+    code, head = model.git(["rev-parse", "--verify", "HEAD"], cwd=repo)
+    if code != 0 or head.strip() != view.base.commit:
+        return None
+    rel = os.path.relpath(os.path.realpath(record), os.path.realpath(view.root)).replace(os.sep, "/")
+    code, _ = model.git(["ls-files", "--error-unmatch", "--", rel], cwd=view.root)
+    if code != 0 or rel in view.changed:
+        return None                      # the record is new or edited: the change is still in the working tree
+    return ("the base is HEAD and the change record %s is already committed: pass the commit the change started "
+            "from with --base, or pins compare with themselves" % rel)
 
 
 def untested_units(args, view, uc) -> list[str]:
@@ -659,7 +684,7 @@ def _check_one(args, view: change_view.ChangeView | None = None, covered=None) -
     result["sources"] = sources
     problems += sources
 
-    # owner decisions
+    # decisions
     decisions = decision_problems(record_lines, docs) if record else []
     result["decisions"] = decisions
     problems += decisions
@@ -770,7 +795,8 @@ def _check_one(args, view: change_view.ChangeView | None = None, covered=None) -
 
     # pinning
     rows = record_rows(record, uc.id) if record else None
-    pin = {"rows": 0, "unpinned": [], "untouched": []}
+    pin = {"rows": 0, "unpinned": [], "untouched": [], "waived": []}
+    decisions = numbered(record_lines, "decision") if record else set()
     altered = altered_cells(record_lines, uc.id) if record else set()
     if rows is not None:
         test_text = []
@@ -796,7 +822,14 @@ def _check_one(args, view: change_view.ChangeView | None = None, covered=None) -
                 continue
             name = pinning_test(seen)
             if not (how.startswith("test") and name):
-                pin["unpinned"].append("%s: read from the code, not pinned by a test" % cell)
+                waiver = WAIVER.fullmatch(seen.strip())
+                if waiver and waiver.group(1) in decisions:
+                    pin["waived"].append("%s: not pinned, waived by decision %s" % (cell, waiver.group(1)))
+                elif waiver:
+                    pin["unpinned"].append("%s: waived by decision %s, which the record's decisions table does not have"
+                                           % (cell, waiver.group(1)))
+                else:
+                    pin["unpinned"].append("%s: read from the code, not pinned by a test" % cell)
                 continue
             point = pin_point(repo, pin_base, name, docs_rel) if repo and pin_base else None
             if point:
@@ -817,8 +850,10 @@ def _check_one(args, view: change_view.ChangeView | None = None, covered=None) -
     problems += ["pin today's behavior before changing it: %s" % item for item in pin["unpinned"]]
     problems += ["a pin the change did not touch: %s" % item for item in pin["untouched"]]
     result["tracking"] = tracking_warning(repo, pin_base, rel, uc) if pin_base else None
+    result["base_warning"] = base_warning(repo, view, record) if record else None
     result.setdefault("warnings", [])
-    result["warnings"] = list(dict.fromkeys(result["warnings"] + uncalled + ([result["tracking"]] if result["tracking"] else [])))
+    result["warnings"] = list(dict.fromkeys(result["warnings"] + uncalled + pin["waived"] + [warning for warning in
+                                            (result["base_warning"], result["tracking"]) if warning]))
     result["problems"] = problems
     return result
 
@@ -844,6 +879,8 @@ def print_text(r, base):
     for path, line, code, message in r.get("formats", []):
         lines.append("%s:%d: ERROR %s [-]: %s" % (path, line, code, message))
     lines.append("%s  finish check against %s" % (r["use_case"], base))
+    if r.get("base_warning"):
+        lines.append("  warning:    %s" % r["base_warning"])
     lines.append("Units in the change (from %s): %s" % (r["units_from"], ", ".join(r["units"]) or "none"))
     scope = r["scope"]
     if isinstance(scope, str):
@@ -852,7 +889,8 @@ def print_text(r, base):
         lines.append("Scope audit:  %s" % ("ok: %d changed file(s), all attributed" % scope["changed"] if not scope["unattributed"]
                                     else "%d unattributed: %s" % (len(scope["unattributed"]), ", ".join(scope["unattributed"]))))
     for warning in r.get("warnings", []):
-        if warning not in r["markers"].get("uncalled", []) and warning != r.get("tracking"):
+        if (warning not in r["markers"].get("uncalled", []) + r["pinning"].get("waived", [])
+                and warning not in (r.get("tracking"), r.get("base_warning"))):
             lines.append("  warning:    %s" % warning)
     m = r["markers"]
     lines.append("Markers:      %s" % ("ok: %s" % (", ".join(m["checked"]) or "no rule in the change") if not m["missing"] else "missing: %s" % ", ".join(m["missing"])))
@@ -870,14 +908,17 @@ def print_text(r, base):
     if r["record"] is None:
         lines.append("Pinning:      no change record")
     else:
-        issues = p["unpinned"] + p.get("untouched", [])
-        lines.append("Pinning:      %s" % ("ok: %d row(s)" % p["rows"] if not issues else "%d of %d row(s) not pinned (see below)" % (len(issues), p["rows"])))
+        issues, waived = p["unpinned"] + p.get("untouched", []), p.get("waived", [])
+        lines.append("Pinning:      %s%s" % ("ok: %d row(s)" % p["rows"] if not issues else "%d of %d row(s) not pinned (see below)" % (len(issues), p["rows"]),
+                                          ", %d waived by decisions" % len(waived) if waived else ""))
+        for warning in waived:
+            lines.append("  warning:    %s" % warning)
     lines.append("Guard check:  %s" % guard_summary(r.get("guard", {})))
     if r.get("tracking"):
         lines.append("Tracking:     warning: %s" % r["tracking"])
     lines.append("To fill in by hand:")
     lines.append("  Tests run:    <the suite's result before and after the change>")
-    lines.append("  Inventions:   <asked / assumed / declared free>")
+    lines.append("  Inventions:   <assumed, with its ground / declared free>")
     if r["problems"]:
         lines.append("Result: not ready, %d problem(s)" % len(r["problems"]))
         for problem in r["problems"]:
@@ -906,6 +947,21 @@ def main(argv):
     (sys.stderr if to_stderr else sys.stdout).write(text)
     # A report that is not ready, or a file it could not read, is the output; only a strict run turns it into a failure.
     return 0 if code == 1 and not args.strict else code
+
+
+def base_commit(args):
+    """The commit the check compared against when it built its own view (change_view.view_for's rule); None
+    without git."""
+    code, top = model.git(["rev-parse", "--show-toplevel"], cwd=os.path.abspath(args.docs))
+    if code != 0:
+        return None
+    if args.base == "HEAD":
+        code, head = model.git(["rev-parse", "--verify", "HEAD"], cwd=top.strip())
+        return head.strip() if code == 0 else None
+    try:
+        return change_view.resolve_base(top.strip(), args.base).commit
+    except change_view.BaseError:
+        return None
 
 
 def finish_report(args, view: change_view.ChangeView | None = None) -> tuple[int, str]:
@@ -948,6 +1004,9 @@ def _finish_report(args, view=None):
     except (OSError, UnicodeDecodeError) as exc:
         return error(1, "%s:0: ERROR UNREADABLE: cannot read: %s\n" % (args.record or args.docs, exc))
     base = (view.base.ref or view.base.commit or "none") if view is not None else args.base
+    commit = view.base.commit if view is not None else base_commit(args)
+    if commit and base != commit:
+        base = "%s (%s)" % (base, commit[:12])       # the commit the ref named when the check ran
     text = (model.data_text(result, getattr(sys.stdout, "encoding", None)) + "\n" if args.format == "json"
             else print_text(result, base))
     return (1 if result["problems"] else 0), text, False, notes

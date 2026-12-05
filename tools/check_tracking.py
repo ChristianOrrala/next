@@ -94,7 +94,7 @@ import sys
 from collections import namedtuple
 
 # The version of the A-files this check ships with; a test keeps it equal to the plugin's manifests.
-A_FILES_VERSION = "2.3.0"
+A_FILES_VERSION = "3.0.0"
 # The shape of the --format json object; it rises only when a key changes its meaning or goes away.
 DATA_SCHEMA = 1
 MARKER = "<!-- hot zone ends -->"
@@ -958,7 +958,7 @@ def check(root, use_git, tree=None):
                         or re.search(r"(?:[\w.-]+/)*[\w.-]+\.(?:md|markdown|ya?ml|json)\b", value, re.I)
                         or re.search(r"\bfailing check:\s*\S+", value, re.I)):
                     report.error("ACTIVE.md", number, "BLOCKER_WITHOUT_SOURCE",
-                                 "name a dated owner message (YYYY-MM-DD), specification ID or file path, or failing check: <name>")
+                                 "name a dated request (YYYY-MM-DD), specification ID or file path, or failing check: <name>")
 
     abilities, abilities_kept, items = {}, False, {}
     lines = files.get("ABILITIES.md")

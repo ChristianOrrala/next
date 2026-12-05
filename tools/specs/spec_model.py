@@ -24,7 +24,7 @@ import unicodedata
 from typing import NamedTuple, Optional
 
 # the release these copies belong to; hook_gate.py refuses siblings of another release
-UPSPEC_VERSION = "2.1.3"
+UPSPEC_VERSION = "3.0.0"
 
 # --- vocabulary -------------------------------------------------------------
 
@@ -889,7 +889,7 @@ ACTIVE_SECTIONS = ("now", "pending", "debt", "next new work")
 
 def _work_section(hot):
     """The heading of a work section in ACTIVE's hot zone: a `## ` section other than the four the file always has.
-    It names work the owner committed to; while it is there the desk is not clear (pairing contract, row P3)."""
+    It names work committed to; while it is there the desk is not clear (pairing contract, row P3)."""
     for _, line in outside_fences(hot):
         match = re.match(r"^##\s+(.+?)\s*$", line)
         if match and match.group(1).lower() not in ACTIVE_SECTIONS:
@@ -1045,7 +1045,7 @@ REQUIREMENT_TITLE_LIMIT = 70
 
 
 def requirement_title(req):
-    """What a person calls a requirement: its Title, or, for a row with only a need, the need without its reason."""
+    """What a reader calls a requirement: its Title, or, for a row with only a need, the need without its reason."""
     text = (req.title or re.split(r"\s+so that\s+", req.text or "", maxsplit=1)[0]).strip().rstrip(".")
     if len(text) <= REQUIREMENT_TITLE_LIMIT:
         return text
@@ -1081,7 +1081,7 @@ def known_titles(root, docs=None, specs=None):
 
 
 def with_titles(text, titles):
-    """Text for a person: each identifier followed by its title in parentheses. A rule or flow takes the title it has
+    """Text for a reader: each identifier followed by its title in parentheses. A rule or flow takes the title it has
     in the use case named before it in the text. An identifier with no known title stays as it is."""
     owner = [None]
 
