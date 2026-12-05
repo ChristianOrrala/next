@@ -20,9 +20,9 @@ Open anything else only when the task needs it; the index says where it is.
 
 | File | Holds | Updated |
 |---|---|---|
-| `ACTIVE.md` | The work in progress and what blocks new work | At every session end |
+| `ACTIVE.md` | The work in progress: the piece being worked, the larger work it belongs to, what is pending and what blocks it | At every session end |
 | `ABILITIES.md` | Every ability of the product: planned, in progress, done, retired | When an ability changes state |
-| `AHEAD.md` | Everything not started: next up, milestones, ideas, research, spikes | When an item is proposed, approved, scheduled or dropped |
+| `AHEAD.md` | What the owner chose to plan: next up, milestones, ideas, research, spikes | When the owner adds, approves, schedules or drops an item |
 | `ATLAS.md` | The architecture map: parts, files, dependencies, checks | When a part is added, moved or removed |
 | `docs/decisions/` | Decisions and standing rules | When a decision is made |
 | docs/plans/ | One plan per piece of work that spans sessions (created with the first one) | During that work |
@@ -36,7 +36,7 @@ In the same commit as the work, an agent updates:
 
 - `ACTIVE.md` when it starts, finishes, defers or drops work;
 - `ABILITIES.md` when an ability changes state;
-- `AHEAD.md` when an item is proposed, approved, scheduled or dropped, or a
+- `AHEAD.md` when the owner adds, approves, schedules or drops an item, when an agent moves one (started, done), or a
   spike ends (and `ABILITIES.md` when an item is approved);
 - `ATLAS.md` when a part of the repository is added, moved, renamed or removed;
 - `README.md` and the docstring at the top of `next` when a key or a visible
@@ -45,7 +45,7 @@ In the same commit as the work, an agent updates:
 - `ABILITIES.md` when a use case is mapped: it joins an ability's `Specs` line;
 - `docs/decisions/` for a decision or a standing rule, never only an A-file.
 
-Only the main session edits the A-files; parallel workers report to it.
+Every agent, sub-agents included, updates the specifications and A-files its own work changed, in the same commit; the agent that merges resolves their conflicts.
 Run `python3 tools/check_tracking.py` before every commit: it checks their
 shape. Where the repository installed the hook in `.githooks/`, the hook runs
 it (enable it once per clone: `git config core.hooksPath .githooks`).
@@ -59,8 +59,10 @@ it (enable it once per clone: `git config core.hooksPath .githooks`).
 ## Rules
 
 - **Always:** keep `next` one file on the standard library; colors through the 16 ANSI slots only, never RGB; check a layout change in a narrow side pane as well as in the tests.
-- **Ask first:** a dependency, a change to the list file's format or location, a push to GitHub.
-- **Authorization:** A request authorizes what it asks to happen now, under its stated conditions; preparing for approval authorizes preparation only. A reserved approval requires an owner reply granting the named slice; record its date and words. An agent-written record, tests, a review verdict, a status label or an answer to another question cannot grant it. If a reply is unclear or approves one slice and defers another, work on the approved slice, do as much as it allows, state your reading and say what still waits. A missing specification, format or lint warning, or an open technical name adds no condition.
+- **Evidence gates:** a change to the list file's format or location (people's lists are data) runs only after a rehearsal on a copy of a list passed and a backup was verified as restorable, in its own commit; a dependency would break the Always rule above; a push to GitHub happens when the request asks for one.
+- **Authorization:** A request authorizes the whole chain of work it needs, from the specification to the code, the tests, each Status its evidence supports and the tracking files.
+- **Decisions:** Every decision an agent takes in place of a question is grounded, in this order: the request; the project's conventions, specifications and code; industry best practice. The record names the ground. The review reports a decision with no ground as a defect.
+- **AHEAD is the owner's:** only the owner adds or removes an item of `AHEAD.md`, and an agent never asks him about one; agents move the items that exist (started, done). A finding that belongs to the result asked for is fixed now. Any other finding stays in the work's record, with one line in the closing report; nothing waits on anyone.
 - **Never:** write a list inside the repository; commit secrets or personal data (the repository is public); commit with an address other than the GitHub noreply one.
 - **Say what a code means:** when you write to a person, follow every identifier with its title in parentheses, every time: `AB-009 (Export invoices)`, `AH-007 (Gift vouchers)`. Take the title from the file name, heading or table row, and look it up if you don't have it. This applies to messages only: files, commit lines, code markers and test names keep the identifier their format requires.
 
@@ -100,15 +102,15 @@ The specifications under `docs/` are the source of truth for what this system do
 
 1. **Read before deciding.** Before changing behavior, read the use case in `docs/use_cases/`, the rows it links in `docs/requirements.md`, and the entities it names in `docs/entity_model.md`.
 2. **Name the use case.** Every instruction, commit subject and pull request names the use case it works on, for example `UC-012: allow team leads to assign inactive users`.
-3. **Authorization and specification.** A request authorizes what it asks to happen now, under its stated conditions; preparing for approval authorizes preparation only. A reserved approval requires an owner reply granting the named slice; record its date and words. An agent-written record, tests, a review verdict, a status label or an answer to another question cannot grant it. If a reply is unclear or approves one slice and defers another, work on the approved slice, do as much as it allows, state your reading and say what still waits. A missing specification, format or lint warning, or an open technical name adds no condition. A behavior change normally starts as a change to the specification. When the owner explicitly requests behavior no use case covers in this session: say no use case covers it, record the missing use case as open work (where upspec's hooks are installed, the deferred list through the hook's `later` command; without them, name the missing use case in the report and in the commit message; never an item in `AHEAD.md`, which the owner decides), and do the work. Rules 2 and 5 do not require naming a use case for this uncovered slice. A change without a behavior change says so on its own line, naming the use case it stays within or `none`: `No behavior change: UC-012`. A bug fixed against a clear specification, behind a failing test named after the element, carries the note `Fixes: UC-012 BR-005` in its commit message.
-4. **Status.** Only a person sets `Approved` or `Done`. Agents set `Implemented` and `Tested` when the evidence exists (rule 10).
-5. **Stay inside the use case.** Change only what the named use case requires. Anything else you find goes on a list for the owner, not into the change.
+3. **Authorization and specification.** A request authorizes the whole chain of work it needs, from the specification to the code, the tests, each Status its evidence supports and the tracking files. A missing specification, format or lint warning, or an open technical name adds no condition. A behavior change normally starts as a change to the specification. When the request explicitly asks for behavior no use case covers: say no use case covers it, write the missing use case now with `up-5-writing-use-case-specs`, and do the work. A change without a behavior change says so on its own line, naming the use case it stays within or `none`: `No behavior change: UC-012`. A bug fixed against a clear specification, behind a failing test named after the element, carries the note `Fixes: UC-012 BR-005` in its commit message.
+4. **Status.** Agents set every Status when its evidence exists (rule 10): `Approved` when the independent review says `Ready for Approved: yes`, `Done` when the tests pass and the coverage audit is clean.
+5. **Stay inside the use case.** Change only what the named use case requires. A finding that belongs to the result asked for is fixed now. Any other finding stays in the work's record, with one line in the closing report; nothing waits on anyone.
 6. **Synchronize, do not regenerate.** When a specification changes, change only the code and tests its changed elements touch.
-7. **Do not decide silently.** Where the specification leaves something open, list what you decided with each change (the invention list). A name or signature the specification leaves open (function, module, file or parameter) is a technical choice (rule 8): pick one, list it in the invention list and go on. Where the specification names an interface, its names bind. Ask about a behavior decision that changes an outcome that the request or specification names; otherwise record the closest reading as an assumption and name it in the handoff.
+7. **Do not decide silently.** Where the specification leaves something open, list what you decided with each change (the invention list). A name or signature the specification leaves open (function, module, file or parameter) is a technical choice (rule 8): pick one, list it in the invention list and go on. Where the specification names an interface, its names bind. Every decision an agent takes in place of a question is grounded, in this order: the request; the project's conventions, specifications and code; industry best practice. The record names the ground. The review reports a decision with no ground as a defect. A behavior decision that changes an outcome the request or specification names takes the closest reading, recorded as an assumption and named in the handoff.
 8. **Observable behavior only.** Specifications describe what actors do and what the system answers. Technical choices live in this file or in `docs/decisions/`.
 9. **Identifiers are permanent.** Never reuse or renumber an identifier. Code that enforces a business rule carries `UC-XXX BR-YYY: <rule>` above it; tests carry the use case id and name the flow or rule they cover.
-10. **Status follows evidence.** Change a `status` field only when the evidence for that step exists: a clean validator for `Reviewed`, merged code with markers for `Implemented`, passing tests for every flow and rule for `Tested`.
-11. **Say what a code means.** When you write to a person, follow every identifier with its title in parentheses, every time: `UC-001 (Log in with Google)`, `FR-012 (book a repair)`. Take the title from the file name, heading or table row, and look it up if you don't have it. This applies to messages only: files, commit lines, code markers and test names keep the identifier their format requires.
+10. **Status follows evidence.** Change a `status` field only when the evidence for that step exists: a clean validator for `Reviewed`, merged code with markers for `Implemented`, passing tests for every flow and rule for `Tested`, an independent review's `Ready for Approved: yes` for `Approved`, and a clean newest coverage audit for `Done`.
+11. **Say what a code means.** In messages and reports, follow every identifier with its title in parentheses, every time: `UC-001 (Log in with Google)`, `FR-012 (book a repair)`. Take the title from the file name, heading or table row, and look it up if you don't have it. This applies to messages and reports only: files, commit lines, code markers and test names keep the identifier their format requires.
 
 Where skills for specification-first work are installed, start with the one that matches the task, even when the task looks simple: implementing or synchronizing a use case goes through `up-7-implementing-use-cases` (its finish check runs before the code and before the report), tests through `up-8-deriving-use-case-tests` (its guard check proves each test), a bug report or a change request through `up-1-triaging-change-requests`, which classifies it against the specification before any code is read.
 
